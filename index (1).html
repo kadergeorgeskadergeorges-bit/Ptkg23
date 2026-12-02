@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PTKG23 – Publication automatique</title>
+<meta name="description" content="PTKG23 publie vos textes, photos, vidéos et audios sur vos réseaux sociaux et messageries, avec un assistant IA.">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#f1f5f9;font:18px/1.5 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main,header,nav{max-width:640px;margin:0 auto;padding:12px 16px}
+h1{font-size:1.6rem;margin:.4em 0;color:#fbbf24}h2{font-size:1.25rem;color:#fbbf24}
+label,legend{display:block;font-weight:600;margin:.8em 0 .25em}
+input,textarea{width:100%;padding:12px;border-radius:10px;border:2px solid #475569;background:#111a33;color:#fff;font:inherit}
+input[type=checkbox]{width:auto;margin-right:8px;transform:scale(1.4)}
+button{width:100%;padding:14px;margin:6px 0;border:0;border-radius:12px;background:#fbbf24;color:#0b1020;font:700 1rem system-ui;cursor:pointer}
+button.alt{background:#1e293b;color:#f1f5f9;border:2px solid #475569}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #fff;outline-offset:2px}
+fieldset{border:1px solid #334155;border-radius:12px;margin:12px 0}
+.err{color:#fca5a5;min-height:1.4em}
+nav{position:sticky;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#0b1020;border-top:1px solid #334155}
+nav button{padding:10px 4px;font-size:.8rem;margin:0}nav button[aria-current=true]{background:#fbbf24;color:#0b1020}
+a{color:#7dd3fc}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="live" class="sr" role="status" aria-live="polite" style="position:absolute;left:-9999px"></div>
+
+<main id="auth">
+  <h1 tabindex="-1">PTKG23</h1>
+  <p>Publiez partout en une fois. Connectez-vous pour continuer.</p>
+  <button id="b-google" type="button">Continuer avec Google</button>
+  <button id="b-fb" type="button" class="alt">Continuer avec Facebook</button>
+  <form id="f-login">
+    <label for="em">Adresse e-mail</label>
+    <input id="em" type="email" autocomplete="email" required>
+    <label for="pw">Mot de passe (6 caractères minimum)</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button type="submit">Se connecter</button>
+    <button id="b-signup" type="button" class="alt">Créer un compte</button>
+    <button id="b-reset" type="button" class="alt">Mot de passe oublié ?</button>
+  </form>
+  <div id="verify" hidden>
+    <h2>Confirmez votre e-mail</h2>
+    <p>Un lien de confirmation vous a été envoyé. Ouvrez-le, puis revenez ici.</p>
+    <button id="b-verify" type="button">J’ai confirmé mon adresse</button>
+    <button id="b-resend" type="button" class="alt">Renvoyer le lien</button>
+  </div>
+  <p id="aerr" class="err" role="alert"></p>
+  <p><small>En vous connectant, vous acceptez la politique de confidentialité et les conditions d’utilisation, visibles dans l’application, rubrique « Infos ».</small></p>
+</main>
+
+<div id="app" hidden>
+<header><h1 id="t-app" tabindex="-1">PTKG23</h1><p>Connecté : <span id="who"></span></p></header>
+<main>
+
+<section id="s-pub" aria-labelledby="h-pub">
+  <h2 id="h-pub">Publier</h2>
+  <label for="msg">Votre texte</label>
+  <textarea id="msg" rows="5"></textarea>
+  <label for="file">Photo, vidéo ou audio (facultatif)</label>
+  <input id="file" type="file" accept="image/*,video/*,audio/*">
+  <fieldset><legend>Où publier ?</legend><div id="pf"></div></fieldset>
+  <button id="b-pub" type="button">Publier partout</button>
+  <ul id="result"></ul>
+</section>
+
+<section id="s-pl" aria-labelledby="h-pl" hidden>
+  <h2 id="h-pl">Plateformes</h2>
+  <p>Entrez ici les clés de connexion de chaque plateforme. Elles restent sur votre appareil.</p>
+  <div id="keys"></div>
+  <button id="b-save" type="button">Enregistrer les clés</button>
+</section>
+
+<section id="s-ia" aria-labelledby="h-ia" hidden>
+  <h2 id="h-ia">Assistant IA</h2>
+  <label for="gkey">Clé API Gemini</label>
+  <input id="gkey" type="password" autocomplete="off">
+  <label for="prompt">Que dois-je écrire ?</label>
+  <textarea id="prompt" rows="3"></textarea>
+  <button id="b-gen" type="button">Générer le texte</button>
+  <label for="gout">Texte généré</label>
+  <textarea id="gout" rows="6"></textarea>
+  <button id="b-use" type="button" class="alt">Utiliser dans Publier</button>
+</section>
+
+<section id="s-inf" aria-labelledby="h-inf" hidden>
+  <h2 id="h-inf">Infos</h2>
+  <h3>À propos</h3>
+  <p>PTKG23 est un outil de publication automatique créé par Traoré Kader Georges, accessible avec TalkBack et en français.</p>
+  <h3>Politique de confidentialité</h3>
+  <p>Nous ne vendons ni ne partageons vos données. Votre connexion est gérée par Firebase (Google), qui conserve votre adresse e-mail et votre nom pour vous identifier. Les clés des plateformes et vos réglages sont enregistrés uniquement sur votre appareil. Vos textes et fichiers sont envoyés seulement aux plateformes que vous cochez, au moment où vous appuyez sur « Publier partout ». Pour supprimer votre compte ou vos données, contactez-nous.</p>
+  <h3>Conditions d’utilisation</h3>
+  <p>Vous êtes responsable des contenus que vous publiez et de la garde de vos clés. N’utilisez pas l’application pour du contenu illégal, trompeur ou nuisible, et respectez les règles de chaque plateforme. L’application est fournie telle quelle, sans garantie de disponibilité.</p>
+  <h3>Contact</h3>
+  <p>Veuillez nous contacter pour toute question :</p>
+  <p><a href="tel:+22672174756">Téléphone : 72 17 47 56</a></p>
+  <p><a href="https://wa.me/22664839068">WhatsApp : 64 83 90 68</a></p>
+  <p><a href="mailto:kadergeorgeskadergeorges@gmail.com">kadergeorgeskadergeorges@gmail.com</a></p>
+  <button id="b-out" type="button" class="alt">Se déconnecter</button>
+</section>
+
+</main>
+<nav aria-label="Menu principal">
+  <button data-go="s-pub" aria-current="true">Publier</button>
+  <button data-go="s-pl">Plateformes</button>
+  <button data-go="s-ia">IA</button>
+  <button data-go="s-inf">Infos</button>
+</nav>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const say=m=>{const l=$('#live');l.textContent='';setTimeout(()=>l.textContent=m,60)};
+const P=[
+ {id:'youtube',n:'YouTube',f:['Clé API ou jeton YouTube']},
+ {id:'facebook',n:'Facebook',f:['Jeton d’accès de la Page']},
+ {id:'instagram',n:'Instagram',f:['Jeton d’accès Instagram']},
+ {id:'tiktok',n:'TikTok',f:['Jeton d’accès TikTok']},
+ {id:'x',n:'X',f:['Jeton d’accès X']},
+ {id:'threads',n:'Threads',f:['Jeton d’accès Threads']},
+ {id:'messenger',n:'Messenger',f:['Jeton de la Page Facebook']},
+ {id:'telegram',n:'Telegram',f:['Jeton du bot (créé avec @BotFather)','Identifiant du chat ou du canal']},
+ {id:'whatsapp',n:'WhatsApp',f:['Numéro avec indicatif, par exemple 22664839068']},
+ {id:'gmail',n:'E-mail (Gmail)',f:['Adresse du destinataire']}
+];
+const ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+let keys=ld('ptkg23_keys',{});
+$('#pf').innerHTML=P.map(p=>`<div><label><input type="checkbox" name="pf" value="${p.id}">${p.n}</label></div>`).join('');
+$('#keys').innerHTML=P.map(p=>`<fieldset><legend>${p.n}</legend>`+p.f.map((f,i)=>`<label for="k-${p.id}-${i}">${f}</label><input id="k-${p.id}-${i}" type="password" autocomplete="off" value="${(keys[p.id]||[])[i]||''}">`).join('')+`</fieldset>`).join('');
+$('#gkey').value=localStorage.getItem('ptkg23_gem')||'';
+
+function go(id){
+  document.querySelectorAll('#app main section').forEach(s=>s.hidden=s.id!==id);
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.go===id));
+  const h=$('#'+id+' h2');h.tabIndex=-1;h.focus();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.go));
+
+window.enterApp=u=>{
+  $('#auth').hidden=true;$('#app').hidden=false;
+  $('#who').textContent=u.displayName||u.email||'';
+  go('s-pub');say('Connexion réussie. Bienvenue dans PTKG23.');
+};
+window.leaveApp=()=>{$('#app').hidden=true;$('#auth').hidden=false;$('#verify').hidden=true;$('#auth h1').focus();say('Vous êtes déconnecté.')};
+
+$('#b-save').onclick=()=>{
+  P.forEach(p=>keys[p.id]=p.f.map((_,i)=>$('#k-'+p.id+'-'+i).value.trim()));
+  localStorage.setItem('ptkg23_keys',JSON.stringify(keys));say('Clés enregistrées.');
+};
+
+$('#b-gen').onclick=async()=>{
+  const k=$('#gkey').value.trim(),q=$('#prompt').value.trim();
+  if(!k||!q){say('Entrez la clé Gemini et votre demande.');return}
+  localStorage.setItem('ptkg23_gem',k);say('Génération en cours.');
+  try{
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(k),
+      {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Rédige en français, pour une publication sur les réseaux sociaux : '+q}]}]})});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.error&&j.error.message||r.status);
+    $('#gout').value=j.candidates[0].content.parts.map(p=>p.text).join('');say('Texte généré.');
+  }catch(e){say('Échec de la génération : '+e.message)}
+};
+$('#b-use').onclick=()=>{$('#msg').value=$('#gout').value;go('s-pub');say('Texte copié dans Publier.')};
+
+$('#b-pub').onclick=async()=>{
+  const text=$('#msg').value.trim(),file=$('#file').files[0];
+  const ids=[...document.querySelectorAll('input[name=pf]:checked')].map(i=>i.value);
+  const out=$('#result');out.innerHTML='';
+  if((!text&&!file)||!ids.length){say('Écrivez un texte ou choisissez un fichier, et cochez au moins une plateforme.');return}
+  const add=(n,m)=>{const li=document.createElement('li');li.textContent=n+' : '+m;out.appendChild(li)};
+  for(const id of ids){
+    const p=P.find(x=>x.id===id),k=keys[id]||[];
+    try{
+      if(id==='telegram'){
+        if(!k[0]||!k[1]){add(p.n,'renseignez le jeton et l’identifiant dans Plateformes.');continue}
+        const base='https://api.telegram.org/bot'+k[0]+'/';let r;
+        if(file){
+          const t=file.type.startsWith('video')?['sendVideo','video']:file.type.startsWith('image')?['sendPhoto','photo']:file.type.startsWith('audio')?['sendAudio','audio']:['sendDocument','document'];
+          const fd=new FormData();fd.append('chat_id',k[1]);fd.append(t[1],file);if(text)fd.append('caption',text);
+          r=await fetch(base+t[0],{method:'POST',body:fd});
+        }else r=await fetch(base+'sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:k[1],text})});
+        const j=await r.json();add(p.n,j.ok?'publié.':'refusé ('+j.description+').');
+      }else if(id==='whatsapp'){
+        window.open('https://wa.me/'+(k[0]||'').replace(/\D/g,'')+'?text='+encodeURIComponent(text),'_blank');
+        add(p.n,'WhatsApp ouvert avec votre texte ; appuyez sur Envoyer.');
+      }else if(id==='gmail'){
+        window.open('mailto:'+(k[0]||'')+'?subject='+encodeURIComponent('Publication PTKG23')+'&body='+encodeURIComponent(text),'_self');
+        add(p.n,'message préparé dans votre application e-mail.');
+      }else add(p.n,k[0]?'clé enregistrée ; l’envoi automatique sera activé avec le serveur de publication.':'ajoutez d’abord la clé dans Plateformes.');
+    }catch(e){add(p.n,'échec ('+e.message+').')}
+  }
+  say('Publication terminée. Consultez les résultats sous le bouton.');
+};
+
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendEmailVerification,sendPasswordResetEmail,signInWithPopup,GoogleAuthProvider,FacebookAuthProvider,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+// >>> REMPLACEZ par la configuration de votre projet Firebase <<<
+const cfg={apiKey:"REMPLACER_PAR_VOTRE_API_KEY",authDomain:"REMPLACER.firebaseapp.com",projectId:"REMPLACER",storageBucket:"REMPLACER.firebasestorage.app",messagingSenderId:"REMPLACER",appId:"REMPLACER"};
+
+const configured=!cfg.apiKey.startsWith('REMPLACER');
+const auth=configured?getAuth(initializeApp(cfg)):null;
+if(auth)auth.languageCode='fr';
+const M={'auth/invalid-email':'Adresse e-mail invalide.','auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/email-already-in-use':'Cet e-mail a déjà un compte : utilisez « Se connecter ».','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/popup-closed-by-user':'Connexion annulée.','auth/popup-blocked':'Fenêtre de connexion bloquée par le navigateur.','auth/network-request-failed':'Problème de réseau.','auth/too-many-requests':'Trop de tentatives, patientez quelques minutes.','auth/unauthorized-domain':'Domaine non autorisé : ajoutez-le dans Firebase, Authentication, Paramètres, Domaines autorisés.','auth/operation-not-allowed':'Cette méthode n’est pas activée dans Firebase.','auth/account-exists-with-different-credential':'Un compte existe déjà avec cet e-mail via une autre méthode.'};
+const err=m=>{$('#aerr').textContent=m||'';if(m)say(m)};
+const fail=e=>err(M[e.code]||'Erreur de connexion ('+(e.code||e.message)+').');
+const ok=()=>{if(auth){err('');return true}err('Firebase n’est pas encore configuré : remplacez les valeurs de cfg dans index.html.');return false};
+const unverified=u=>u.providerData.some(p=>p.providerId==='password')&&!u.emailVerified;
+const showVerify=()=>{$('#verify').hidden=false;say('Confirmez votre e-mail : un lien vous a été envoyé.');$('#b-verify').focus()};
+
+if(auth)onAuthStateChanged(auth,u=>{if(!u){window.leaveApp();return}unverified(u)?showVerify():window.enterApp(u)});
+
+const social=P=>async()=>{if(!ok())return;try{await signInWithPopup(auth,P==='g'?new GoogleAuthProvider():new FacebookAuthProvider())}catch(e){fail(e)}};
+$('#b-google').onclick=social('g');
+$('#b-fb').onclick=social('f');
+$('#f-login').onsubmit=async e=>{e.preventDefault();if(!ok())return;try{await signInWithEmailAndPassword(auth,$('#em').value.trim(),$('#pw').value)}catch(x){fail(x)}};
+$('#b-signup').onclick=async()=>{if(!ok())return;try{const c=await createUserWithEmailAndPassword(auth,$('#em').value.trim(),$('#pw').value);await sendEmailVerification(c.user);showVerify()}catch(x){fail(x)}};
+$('#b-reset').onclick=async()=>{if(!ok())return;const m=$('#em').value.trim();if(!m){err('Saisissez d’abord votre adresse e-mail.');return}try{await sendPasswordResetEmail(auth,m);err('E-mail de réinitialisation envoyé.')}catch(x){fail(x)}};
+$('#b-resend').onclick=async()=>{if(!ok()||!auth.currentUser)return;try{await sendEmailVerification(auth.currentUser);err('Lien renvoyé. Regardez aussi dans les spams.')}catch(x){fail(x)}};
+$('#b-verify').onclick=async()=>{if(!ok()||!auth.currentUser)return;try{await auth.currentUser.reload();auth.currentUser.emailVerified?window.enterApp(auth.currentUser):err('Adresse pas encore confirmée. Ouvrez le lien reçu puis réessayez.')}catch(x){fail(x)}};
+$('#b-out').onclick=()=>{if(auth)signOut(auth);else window.leaveApp()};
+</script>
+</body>
+</html>
